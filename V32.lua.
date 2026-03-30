@@ -1,0 +1,162 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- ⚙️ CONFIGURACIÓN GLOBAL
+_G.HeadSize = 10; _G.Disabled = false; _G.SpeedEnabled = false
+_G.SpeedValue = 16; _G.AntiFall = false; _G.InfJump = false; _G.ESPEnabled = false
+_G.AimbotEnabled = false; _G.AimbotSmoothness = 0.2; _G.FOVEnabled = false; _G.FOVSize = 100
+
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local player = Players.LocalPlayer
+local cam = workspace.CurrentCamera
+
+-- 🛡️ LISTA NEGRA DE STAFF
+local MOD_IDS = {10639022834, 3079396652, 1091068583, 3485965531, 12960346, 2857044477, 660330613, 3793445958, 1670393894, 1948091, 2572403640, 3568985112, 693346034, 7470023084, 816830795, 1449320984}
+local function CheckMod(p)
+    for _, id in pairs(MOD_IDS) do if p.UserId == id then return true end end
+    return p:GetRankInGroup(1) > 100
+end
+
+-- 🚪 FUNCIÓN SERVER HOP
+local function ServerHop()
+    local x = {}
+    local success, result = pcall(function()
+        return game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")
+    end)
+    if success then
+        for _, v in ipairs(HttpService:JSONDecode(result).data) do
+            if type(v) == "table" and v.maxPlayers > v.playing and v.id ~= game.JobId then
+                x[#x + 1] = v.id
+            end
+        end
+        if #x > 0 then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, x[math.random(1, #x)])
+        end
+    end
+end
+
+-- ⭕ DIBUJO DEL FOV
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 2
+FOVCircle.Color = Color3.fromRGB(0, 255, 150)
+FOVCircle.Filled = false
+FOVCircle.Transparency = 1
+FOVCircle.Visible = false
+
+-- 🎯 BUSCAR ENEMIGO CERCANO
+local function GetClosestPlayer()
+    local target = nil
+    local shortestDistance = math.huge
+    for _, v in pairs(Players:GetPlayers()) do
+        if v ~= player and v.Character and v.Character:FindFirstChild("Head") and v.Team ~= player.Team then
+            local pos, vis = cam:WorldToViewportPoint(v.Character.Head.Position)
+            if vis then
+                local distance = (Vector2.new(pos.X, pos.Y) - Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)).Magnitude
+                if distance < _G.FOVSize and distance < shortestDistance then
+                    target = v
+                    shortestDistance = distance
+                end
+            end
+        end
+    end
+    return target
+end
+
+-- 💎 INTERFAZ RAYFIELD
+local Window = Rayfield:CreateWindow({
+   Name = "Ambar Hub v32 🛡️",
+   LoadingTitle = "Inyectando Ambar Gold...",
+   LoadingSubtitle = "por Ambar",
+   ConfigurationSaving = { Enabled = false },
+   KeySystem = false,
+   Visible = false, 
+   MinimizeKey = Enum.KeyCode.Insert 
+})
+
+local CombatTab = Window:CreateTab("⚔️ Combat", 4483362458)
+local MoveTab = Window:CreateTab("⚡ Movement", 4483362458)
+local VisualTab = Window:CreateTab("👁️ Visuals", 4483362458)
+local SafeTab = Window:CreateTab("🛡️ Seguridad", 4483362458)
+
+-- --- COMBAT ---
+CombatTab:CreateToggle({ Name = "Aimbot Smooth", CurrentValue = false, Callback = function(V) _G.AimbotEnabled = V end })
+CombatTab:CreateToggle({ Name = "Mostrar FOV", CurrentValue = false, Callback = function(V) _G.FOVEnabled = V end })
+CombatTab:CreateSlider({ Name = "FOV Size", Range = {50, 800}, Increment = 10, CurrentValue = 100, Callback = function(V) _G.FOVSize = V end })
+CombatTab:CreateToggle({ Name = "Hitbox Expander", CurrentValue = false, Callback = function(V) _G.Disabled = V end })
+CombatTab:CreateSlider({ Name = "Hitbox Size", Range = {1, 100}, Increment = 1, CurrentValue = 10, Callback = function(V) _G.HeadSize = V end })
+
+-- --- MOVEMENT ---
+MoveTab:CreateToggle({ Name = "Speed Bypass", CurrentValue = false, Callback = function(V) _G.SpeedEnabled = V end })
+MoveTab:CreateSlider({ Name = "Speed Power", Range = {16, 500}, Increment = 1, CurrentValue = 16, Callback = function(V) _G.SpeedValue = V end })
+MoveTab:CreateToggle({ Name = "Infinite Jump", CurrentValue = false, Callback = function(V) _G.InfJump = V end })
+MoveTab:CreateToggle({ Name = "Anti-Fall", CurrentValue = false, Callback = function(V) _G.AntiFall = V end })
+
+-- --- VISUALS ---
+VisualTab:CreateToggle({ Name = "ESP & Aura", CurrentValue = false, Callback = function(V) _G.ESPEnabled = V end })
+
+-- --- SEGURIDAD ---
+SafeTab:CreateButton({ Name = "Server Hop (Escape)", Callback = function() ServerHop() end })
+SafeTab:CreateButton({ Name = "Instant Leave", Callback = function() game:Shutdown() end })
+
+-- 🚀 MOTOR PRINCIPAL
+local espGui = CoreGui:FindFirstChild("AmbarESP") or Instance.new("ScreenGui", CoreGui)
+espGui.Name = "AmbarESP"; espGui.IgnoreGuiInset = true
+
+RunService.RenderStepped:Connect(function()
+    FOVCircle.Visible = _G.FOVEnabled
+    FOVCircle.Radius = _G.FOVSize
+    FOVCircle.Position = Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
+
+    if _G.AimbotEnabled then
+        local target = GetClosestPlayer()
+        if target and target.Character and target.Character:FindFirstChild("Head") then
+            cam.CFrame = CFrame.new(cam.CFrame.Position, target.Character.Head.Position)
+        end
+    end
+
+    for _, v in next, Players:GetPlayers() do
+        if v ~= player and v.Character then
+            -- HITBOX MASSLESS
+            if _G.Disabled and v.Character:FindFirstChild("Head") then
+                pcall(function()
+                    local h = v.Character.Head
+                    h.Size = Vector3.new(_G.HeadSize, _G.HeadSize, _G.HeadSize); h.Transparency = 1; h.CanCollide = false; h.Massless = true
+                end)
+            end
+
+            -- ESP & AURA
+            local lbl = espGui:FindFirstChild("ESP_"..v.Name)
+            if _G.ESPEnabled and v.Character:FindFirstChild("Head") then
+                local hl = v.Character:FindFirstChild("Highlight") or Instance.new("Highlight", v.Character)
+                hl.Enabled = true; hl.FillColor = (v.Team == player.Team) and Color3.new(0,1,0) or Color3.new(1,0,0)
+                
+                local pos, vis = cam:WorldToViewportPoint(v.Character.Head.Position + Vector3.new(0, 2, 0))
+                if vis then
+                    if not lbl then lbl = Instance.new("TextLabel", espGui); lbl.Name = "ESP_"..v.Name; lbl.BackgroundTransparency = 1; lbl.Font = "GothamBold"; lbl.TextSize = 14; lbl.TextStrokeTransparency = 0 end
+                    local d = math.floor((player.Character.HumanoidRootPart.Position - v.Character.HumanoidRootPart.Position).Magnitude)
+                    lbl.Visible = true; lbl.Position = UDim2.new(0, pos.X, 0, pos.Y); lbl.Text = v.Name .. " [" .. d .. "m]"; lbl.TextColor3 = (v.Team == player.Team) and Color3.new(0,1,0) or Color3.new(1,0,0)
+                elseif lbl then lbl.Visible = false end
+            else
+                if v.Character:FindFirstChild("Highlight") then v.Character.Highlight.Enabled = false end
+                if lbl then lbl:Destroy() end
+            end
+        end
+    end
+
+    if _G.SpeedEnabled and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = player.Character.HumanoidRootPart; local hum = player.Character.Humanoid
+        if hum.MoveDirection.Magnitude > 0 then hrp.CFrame = hrp.CFrame + (hum.MoveDirection * (_G.SpeedValue / 115)) end
+    end
+    if _G.AntiFall and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then 
+        if player.Character.HumanoidRootPart.Velocity.Y < -75 then player.Character.HumanoidRootPart.Velocity = Vector3.new(0, 25, 0) end 
+    end
+end)
+
+UIS.JumpRequest:Connect(function() if _G.InfJump and player.Character then player.Character.HumanoidRootPart.Velocity = Vector3.new(player.Character.HumanoidRootPart.Velocity.X, 50, player.Character.HumanoidRootPart.Velocity.Z) end end)
+Players.PlayerAdded:Connect(function(p) if CheckMod(p) then player:Kick("🛡️ Staff detectado: "..p.Name) end end)
+
+Rayfield:Notify({ Title = "Ambar Hub v32", Content = "Script Completo: ESP, Combat, Mov y Escape.", Duration = 5 })
